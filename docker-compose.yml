@@ -1,0 +1,33 @@
+version: '3.8'
+
+services:
+  apache:
+    build:
+      dockerfile: php8-apache2-dockerfile
+      context: .
+    image: francivan/web
+    container_name: web
+    restart: always
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./html:/var/www/html
+    depends_on:
+      - postgres
+    links:
+      - postgres
+
+  postgres:
+    container_name: postgres
+    image: postgres:13
+    restart: always
+    environment:
+      POSTGRES_DB: crud_db
+      POSTGRES_USER: laravel
+      POSTGRES_PASSWORD: secret
+      TZ: America/Belem
+    ports:
+      - '5432:5432'
+    volumes:
+      - ./volumes/db/postgres:/var/lib/postgresql/data

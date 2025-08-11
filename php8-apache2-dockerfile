@@ -1,0 +1,44 @@
+FROM php:8.2-apache
+WORKDIR /var/www/html
+
+RUN apt-get update -y && apt-get install -y \
+    libfreetype6 nano ssh libpq-dev libpng-dev libgmp-dev \
+    libmagickwand-dev libjpeg-dev libgd-dev libmemcached-dev \
+    libsodium-dev zlib1g-dev libzip-dev git unzip subversion \
+    ca-certificates libicu-dev libxml2-dev libldap2-dev && \
+    apt-get autoremove -y && apt-get clean && rm -rf /var/lib/apt/lists/
+
+RUN docker-php-ext-install pdo pdo_pgsql
+
+# PHP Extensions - PECL
+RUN pecl install imagick memcached && docker-php-ext-enable imagick memcached
+
+# PHP Extensions - configure and install
+RUN docker-php-ext-configure gd --with-freetype --with-jpeg && \
+    docker-php-ext-install zip gd xml mysqli exif pdo pdo_mysql opcache intl soap gmp ldap sodium
+
+# PHP Extensions - xdebug
+RUN pecl install xdebug && docker-php-ext-enable xdebug
+
+RUN pecl install redis && docker-php-ext-enable redis
+
+# PHP Tools
+RUN curl -O https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar && \
+    chmod +x wp-cli.phar && mv wp-cli.phar /usr/local/bin/wp
+
+RUN php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');" && \
+    php composer-setup.php --install-dir=/usr/local/bin --filename=composer
+
+RUN openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
+  -keyout /etc/ssl/private/ssl-cert-snakeoil.key \
+  -out /etc/ssl/certs/ssl-cert-snakeoil.pem \
+  -subj "/C=AT/ST=Vienna/L=Vienna/O=Security/OU=Development/CN=example.com"
+
+RUN a2ensite default-ssl
+RUN a2enmod ssl rewrite
+
+COPY ./php.ini /usr/local/etc/php/
+COPY rest.conf /etc/apache2/sites-available/000-default.conf
+
+EXPOSE 80
+EXPOSE 443
